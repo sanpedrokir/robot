@@ -5,6 +5,10 @@ import OpenAI, { toFile } from "openai";
 // NEXT_PUBLIC_ prefix, Next.js never bundles it into client-side JavaScript.
 const client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
 
+// gpt-image-1 was retired by OpenAI ("model does not exist"); gpt-image-2
+// is its direct successor and supports both generate and edit.
+const IMAGE_MODEL = "gpt-image-2";
+
 const STYLE =
   "Digital illustration portrait avatar, semi-realistic art style, front-facing head-and-shoulders shot, plain simple neutral background, wearing a casual collared shirt.";
 
@@ -33,7 +37,7 @@ export async function POST(request: Request) {
     const imageParams = { output_format: "jpeg" as const, output_compression: 70, quality: "low" as const };
 
     const baseResult = await client.images.generate({
-      model: "gpt-image-1",
+      model: IMAGE_MODEL,
       prompt: `${STYLE} The character: ${safeDescription}. This must be an original, fictional character design — not a real or historical person. Neutral, closed-mouth, gentle expression.`,
       size: "1024x1024",
       ...imageParams,
@@ -44,13 +48,13 @@ export async function POST(request: Request) {
 
     const [smileResult, talkResult] = await Promise.all([
       client.images.edit({
-        model: "gpt-image-1",
+        model: IMAGE_MODEL,
         image: baseFile,
         prompt: "Same exact character, face, and outfit, now with a big happy smile showing teeth. Keep everything else identical.",
         ...imageParams,
       }),
       client.images.edit({
-        model: "gpt-image-1",
+        model: IMAGE_MODEL,
         image: baseFile,
         prompt:
           "Same exact character, face, and outfit, now with lips just barely parted in a small, subtle, natural talking position — like mid-syllable in a calm conversation. Not shouting, not a wide-open mouth, not an exaggerated expression. A gentle, small gap between the lips only. Keep everything else identical.",
