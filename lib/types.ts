@@ -4,5 +4,4 @@ export type ChatMessage = {
   id: number;
   sender: "user" | "milo";
   text: string;
-  whatsapp?: { contactName: string; sent: boolean; url?: string; reason?: string };
 };

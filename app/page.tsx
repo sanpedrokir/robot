@@ -7,7 +7,6 @@ import ChooseCreateMode from "@/components/ChooseCreateMode";
 import CreatePersonaModal from "@/components/CreatePersonaModal";
 import UploadPersonaModal from "@/components/UploadPersonaModal";
 import ChatBox from "@/components/ChatBox";
-import WhatsAppPanel from "@/components/WhatsAppPanel";
 import MusicPlayer from "@/components/MusicPlayer";
 import type { ChatMessage, RobotState } from "@/lib/types";
 import { personas, defaultPersona, languageLabel, type Persona, type VoiceGender } from "@/lib/personas";
@@ -401,7 +400,6 @@ export default function Home() {
     timers.current.push(setTimeout(() => setRobotState("thinking"), 600));
 
     let replyText: string;
-    let replyWhatsapp: ChatMessage["whatsapp"];
     let replySongVideoId: string | undefined;
     try {
       const res = await fetch("/api/chat", {
@@ -427,7 +425,6 @@ export default function Home() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? "Request failed");
       replyText = data.reply;
-      replyWhatsapp = data.whatsapp;
       replySongVideoId = data.song?.videoId;
     } catch {
       replyText = "Uh oh, my circuits glitched. Can you try that again?";
@@ -438,7 +435,7 @@ export default function Home() {
     clearTimers();
     setMessages((prev) => [
       ...prev,
-      { id: Date.now() + 1, sender: "milo", text: replyText, whatsapp: replyWhatsapp },
+      { id: Date.now() + 1, sender: "milo", text: replyText },
     ]);
     // Speak the reply either way (including the glitch message) so a
     // hands-free conversation doesn't just stall silently on a failure —
@@ -478,8 +475,6 @@ export default function Home() {
       {editingPersona && (
         <EditVoiceModal persona={editingPersona} onClose={() => setEditingPersona(null)} onSave={handleVoiceSaved} />
       )}
-
-      <WhatsAppPanel />
 
       {nowPlaying && <MusicPlayer videoId={nowPlaying} onClose={() => setNowPlaying(null)} />}
 

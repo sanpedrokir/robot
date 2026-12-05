@@ -43,13 +43,6 @@ export default function PrivacyPolicy() {
         .
       </p>
 
-      <h2 className="text-lg font-semibold text-slate-900">WhatsApp</h2>
-      <p>
-        Neo does not send WhatsApp messages or access your WhatsApp account. A message-sending
-        feature exists in Neo&apos;s source code for a separate, self-hosted developer mode, but
-        it is disabled in this published app and cannot be enabled by end users.
-      </p>
-
       <h2 className="text-lg font-semibold text-slate-900">No accounts, no ads, no tracking</h2>
       <p>
         Neo does not require sign-in, does not show ads, and does not use analytics or

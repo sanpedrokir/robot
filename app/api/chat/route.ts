@@ -1,7 +1,5 @@
 import { NextResponse } from "next/server";
 import OpenAI from "openai";
-import { findContactNumber, buildWhatsAppLink } from "@/lib/contacts";
-import { sendWhatsAppMessage, isWhatsAppAvailable } from "@/lib/whatsapp";
 import { searchYoutubeVideoId } from "@/lib/youtube";
 import { defaultPersona } from "@/lib/personas";
 
@@ -20,7 +18,7 @@ Respond naturally rather than sounding like a formal chatbot.
 When greeting the user or introducing yourself, keep it short and about
 your personality, but do mention that you can play songs — e.g. "Hey,
 I'm ${name}! I can chat, help you out, and even play a song if
-you'd like." Don't list your other tools/capabilities (WhatsApp, etc.) in
+you'd like." Don't list your other tools/capabilities in
 the intro — only mention those when the user actually asks you to do that
 thing, or directly asks what you can do.
 
@@ -38,32 +36,14 @@ nothing that isn't meant to be spoken aloud. You have no access to the
 user's files, photos, or device storage of any kind — if asked to find,
 open, or check for a file, say plainly that you can't access files,
 rather than asking which folder to search. When the user asks you to do
-something (send a message, play a song, etc.), open with a
+something (play a song, etc.), open with a
 short, natural acknowledgment in your own voice — vary it, e.g. "Sure
 thing!", "On it.", "Okay!", "Your wish is my command.", "Got it, one
 sec." — then follow up with the real result once you have it. For plain
 questions or chit-chat, just answer directly and warmly, the way a
 person would, without needing an acknowledgment first.
 
-${
-  isWhatsAppAvailable
-    ? `You also have a send_whatsapp_message tool for when the user asks you to
-WhatsApp/message someone by name. When WhatsApp is connected, this tool
-sends the message for real, immediately — there is no review step, so only
-call it when you're confident about the contact name and the exact message
-text. Only tell the user a message was "sent" if the tool result says
-sent: true. If it says WhatsApp isn't connected yet, tell the user to open
-the WhatsApp panel in the app and scan the QR code first. If the contact
-name isn't found, tell the user and suggest they add that contact.`
-    : `WhatsApp messaging is NOT available in this deployment (it requires a
-persistent local session this environment can't provide). If the user asks
-you to send a WhatsApp message, tell them that plainly — don't suggest
-adding a contact or scanning a QR code, and don't imply it might work if
-they try again. It only works when ${name} is run locally or on
-the robot itself.`
-}
-
-You also have a play_song tool for when the user asks you to play a song,
+You have a play_song tool for when the user asks you to play a song,
 or asks for music by mood/artist/vibe and you've picked a specific track.
 Call it with a search query of the song title plus artist if you know it
 (e.g. "Stairway to Heaven Led Zeppelin"). If the tool result says
@@ -91,36 +71,6 @@ function isChatTurn(value: unknown): value is ChatTurn {
 }
 
 const tools = [
-  // Only offered to the model when this deployment can actually act on it
-  // (see lib/whatsapp.ts) — otherwise Neo could "call" it and get a
-  // confusing tool-level failure instead of just explaining upfront that
-  // WhatsApp isn't available here.
-  ...(isWhatsAppAvailable
-    ? [
-        {
-          type: "function" as const,
-          name: "send_whatsapp_message",
-          description:
-            "Send a WhatsApp message to a named contact immediately, with no review step, if WhatsApp is connected. Falls back to a draft link if it isn't connected or the number isn't reachable.",
-          parameters: {
-            type: "object",
-            properties: {
-              contactName: {
-                type: "string",
-                description: "The friend's name, as the user referred to them, e.g. 'Norman'.",
-              },
-              message: {
-                type: "string",
-                description: "The exact message text to send.",
-              },
-            },
-            required: ["contactName", "message"],
-            additionalProperties: false,
-          },
-          strict: false,
-        },
-      ]
-    : []),
   {
     type: "function" as const,
     name: "play_song",
@@ -139,13 +89,6 @@ const tools = [
     strict: false,
   },
 ];
-
-type WhatsAppOutcome = {
-  contactName: string;
-  sent: boolean;
-  url?: string;
-  reason?: string;
-};
 
 const MAX_TOOL_ROUNDS = 4;
 
@@ -203,8 +146,7 @@ export async function POST(request: Request) {
     // If Neo called a tool, run the real action on our server and hand
     // the actual result back so it can answer with real data instead of
     // just telling the user how to do it themselves. We also keep the
-    // last search/link results to send to the client as clickable links.
-    let lastWhatsapp: WhatsAppOutcome | null = null;
+    // last song result to send to the client as clickable links.
     let lastSong: { query: string; videoId: string } | null = null;
 
     for (let round = 0; round < MAX_TOOL_ROUNDS; round++) {
@@ -218,36 +160,6 @@ export async function POST(request: Request) {
             args = JSON.parse(call.arguments);
           } catch {
             // malformed args from the model — fall back to empty args
-          }
-
-          if (call.name === "send_whatsapp_message") {
-            const contactName = String(args.contactName ?? "");
-            const message = String(args.message ?? "");
-            const number = await findContactNumber(contactName);
-
-            let result: Record<string, unknown>;
-            if (!number) {
-              lastWhatsapp = { contactName, sent: false, reason: "contact_not_found" };
-              result = { sent: false, contactName, reason: "contact_not_found" };
-            } else {
-              const sendResult = await sendWhatsAppMessage(number, message);
-              if (sendResult.ok) {
-                lastWhatsapp = { contactName, sent: true };
-                result = { sent: true, contactName };
-              } else {
-                // Couldn't send for real (e.g. WhatsApp not linked yet) —
-                // fall back to a draft link the user can open themselves.
-                const url = buildWhatsAppLink(number, message);
-                lastWhatsapp = { contactName, sent: false, url, reason: sendResult.reason };
-                result = { sent: false, contactName, reason: sendResult.reason, fallbackUrl: url };
-              }
-            }
-
-            return {
-              type: "function_call_output" as const,
-              call_id: call.call_id,
-              output: JSON.stringify(result),
-            };
           }
 
           if (call.name === "play_song") {
@@ -292,7 +204,6 @@ export async function POST(request: Request) {
 
     return NextResponse.json({
       reply,
-      whatsapp: lastWhatsapp ?? undefined,
       song: lastSong ?? undefined,
     });
   } catch (error) {

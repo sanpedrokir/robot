@@ -27,29 +27,6 @@ export default function ChatBox({ messages }: { messages: ChatMessage[] }) {
             }`}
           >
             {message.text}
-
-            {message.whatsapp && (
-              <div className="mt-2 border-t border-slate-200 pt-2">
-                {message.whatsapp.sent ? (
-                  <span className="text-xs font-medium text-emerald-700">
-                    ✅ Sent to {message.whatsapp.contactName}
-                  </span>
-                ) : message.whatsapp.url ? (
-                  <a
-                    href={message.whatsapp.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-block rounded-full bg-emerald-500 px-3 py-1 text-xs font-medium text-white hover:bg-emerald-600"
-                  >
-                    Open WhatsApp draft to {message.whatsapp.contactName}
-                  </a>
-                ) : (
-                  <span className="text-xs font-medium text-red-500">
-                    Couldn&apos;t message {message.whatsapp.contactName}
-                  </span>
-                )}
-              </div>
-            )}
           </div>
         ))}
 
